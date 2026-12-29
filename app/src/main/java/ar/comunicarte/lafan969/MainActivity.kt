@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
     private val isBufferingState = mutableStateOf(false)
     private val liveTitleState = mutableStateOf("La Fan 96.9 FM")
     private val liveArtistState = mutableStateOf("Juan José Castelli, Chaco")
+    private val isVideoFullscreenState = mutableStateOf(false)
 
     // Soporte nativo de pantalla completa y giro horizontal para Radio TV (LocucionAR)
     private var fullscreenView: View? = null
@@ -63,11 +64,13 @@ class MainActivity : ComponentActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (fullscreenView != null) {
-                    exitVideoFullscreen()
-                } else {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
+                when {
+                    fullscreenView != null -> exitVideoFullscreen()
+                    isVideoFullscreenState.value -> setVideoLandscapeFullscreen(false)
+                    else -> {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
                 }
             }
         })
@@ -79,12 +82,14 @@ class MainActivity : ComponentActivity() {
                     isBuffering = isBufferingState.value,
                     liveMetadataTitle = liveTitleState.value,
                     liveMetadataArtist = liveArtistState.value,
+                    isVideoFullscreen = isVideoFullscreenState.value,
                     fetchConfig = { configRepo.fetchConfig() },
                     fetchWeather = { lat, lon -> weatherRepo.fetchTemperature(lat, lon) },
                     onTogglePlay = { streamUrl -> toggleRadioPlayback(streamUrl) },
                     onPauseAudio = { mediaController?.pause() },
                     onStopAudio = { mediaController?.stop() },
                     onAdjustVolume = { delta -> adjustDeviceVolume(delta) },
+                    onToggleVideoFullscreen = { enabled -> setVideoLandscapeFullscreen(enabled) },
                     onEnterVideoFullscreen = { view, callback -> enterVideoFullscreen(view, callback) },
                     onExitVideoFullscreen = { exitVideoFullscreen() }
                 )
@@ -159,6 +164,19 @@ class MainActivity : ComponentActivity() {
         audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
     }
 
+    private fun setVideoLandscapeFullscreen(enabled: Boolean) {
+        isVideoFullscreenState.value = enabled
+        val insetsController = WindowCompat.getInsetsController(window, window.decorView)
+        if (enabled) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            insetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            insetsController.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            insetsController.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
     private fun enterVideoFullscreen(view: View, callback: WebChromeClient.CustomViewCallback) {
         if (fullscreenView != null) {
             callback.onCustomViewHidden()
@@ -175,22 +193,18 @@ class MainActivity : ComponentActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        val insetsController = WindowCompat.getInsetsController(window, window.decorView)
-        insetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        insetsController.hide(WindowInsetsCompat.Type.systemBars())
+        setVideoLandscapeFullscreen(true)
     }
 
     private fun exitVideoFullscreen() {
-        val view = fullscreenView ?: return
-        val decor = window.decorView as FrameLayout
-        decor.removeView(view)
-        fullscreenView = null
-        fullscreenCallback?.onCustomViewHidden()
-        fullscreenCallback = null
-
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        val insetsController = WindowCompat.getInsetsController(window, window.decorView)
-        insetsController.show(WindowInsetsCompat.Type.systemBars())
+        val view = fullscreenView
+        if (view != null) {
+            val decor = window.decorView as FrameLayout
+            decor.removeView(view)
+            fullscreenView = null
+            fullscreenCallback?.onCustomViewHidden()
+            fullscreenCallback = null
+        }
+        setVideoLandscapeFullscreen(false)
     }
 }

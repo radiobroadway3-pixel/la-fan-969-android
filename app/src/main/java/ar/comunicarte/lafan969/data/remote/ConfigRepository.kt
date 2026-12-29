@@ -8,20 +8,14 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.File
 import java.util.concurrent.TimeUnit
 
-class ConfigRepository(
-    private val context: Context,
-    private val configUrl: String = DEFAULT_CONFIG_URL
-) {
-    companion object {
-        const val DEFAULT_CONFIG_URL = "https://comunicarteargentina.github.io/la-fan-969-android/config.json"
-    }
+class ConfigRepository(private val context: Context) {
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        coerceInputValues = true
+    companion object {
+        private const val REMOTE_CONFIG_URL = "https://radiobroadway3-pixel.github.io/la-fan-969-android/config.json"
+        private const val PREFS_NAME = "lafan_remote_config_prefs"
+        private const val KEY_CACHED_JSON = "cached_config_json"
     }
 
     private val client = OkHttpClient.Builder()
@@ -29,39 +23,36 @@ class ConfigRepository(
         .readTimeout(6, TimeUnit.SECONDS)
         .build()
 
-    private val cacheFile: File
-        get() = File(context.filesDir, "remote_config_cache.json")
+    private val json = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
 
     suspend fun fetchConfig(): RemoteConfig = withContext(Dispatchers.IO) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         try {
             val request = Request.Builder()
-                .url("$configUrl?t=${System.currentTimeMillis()}")
+                .url(REMOTE_CONFIG_URL)
+                .header("Cache-Control", "no-cache")
                 .build()
-
             client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    val body = response.body?.string().orEmpty()
-                    if (body.isNotBlank()) {
-                        val parsed = json.decodeFromString<RemoteConfig>(body)
-                        cacheFile.writeText(json.encodeToString(parsed))
-                        return@withContext parsed
-                    }
+                val body = response.body?.string()
+                if (response.isSuccessful && !body.isNullOrBlank()) {
+                    val parsed = json.decodeFromString<RemoteConfig>(body)
+                    prefs.edit().putString(KEY_CACHED_JSON, json.encodeToString(parsed)).apply()
+                    return@withContext parsed
                 }
             }
         } catch (_: Exception) {
-            // Falla silenciosa -> usa caché local o fallback seguro
+            // Si no hay red o falla el endpoint, usa caché local o fallback seguro
         }
 
-        readCachedConfig() ?: RemoteConfig.safeFallback()
-    }
-
-    private fun readCachedConfig(): RemoteConfig? {
-        return try {
-            if (cacheFile.exists()) {
-                json.decodeFromString<RemoteConfig>(cacheFile.readText())
-            } else null
-        } catch (_: Exception) {
-            null
+        val cached = prefs.getString(KEY_CACHED_JSON, null)
+        if (!cached.isNullOrBlank()) {
+            try {
+                return@withContext json.decodeFromString<RemoteConfig>(cached)
+            } catch (_: Exception) { }
         }
+        RemoteConfig.safeFallback()
     }
 }

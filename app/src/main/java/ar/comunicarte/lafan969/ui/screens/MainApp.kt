@@ -50,6 +50,7 @@ import ar.comunicarte.lafan969.ui.theme.*
 import coil.compose.AsyncImage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Calendar
 
 enum class BottomTab(val label: String) {
@@ -65,12 +66,14 @@ fun LaFanMainApp(
     isBuffering: Boolean,
     liveMetadataTitle: String,
     liveMetadataArtist: String,
+    isVideoFullscreen: Boolean,
     fetchConfig: suspend () -> RemoteConfig,
     fetchWeather: suspend (Double, Double) -> String,
     onTogglePlay: (String) -> Unit,
     onPauseAudio: () -> Unit,
     onStopAudio: () -> Unit,
     onAdjustVolume: (Int) -> Unit,
+    onToggleVideoFullscreen: (Boolean) -> Unit,
     onEnterVideoFullscreen: (View, WebChromeClient.CustomViewCallback) -> Unit,
     onExitVideoFullscreen: () -> Unit
 ) {
@@ -80,6 +83,7 @@ fun LaFanMainApp(
     var activeTab by remember { mutableStateOf(BottomTab.HOME) }
     var showDrivingMode by remember { mutableStateOf(false) }
     var showTimerDialog by remember { mutableStateOf(false) }
+    var showPrivacyModal by remember { mutableStateOf(false) }
     var sleepMinutesLeft by remember { mutableStateOf(0) }
 
     LaunchedEffect(sleepMinutesLeft) {
@@ -105,7 +109,45 @@ fun LaFanMainApp(
         return
     }
 
+    // Modo pantalla completa horizontal para Radio TV
+    if (isVideoFullscreen) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+        ) {
+            LocucionarWebView(
+                videoUrl = config.station.streamVideoUrl,
+                onEnterFullscreen = onEnterVideoFullscreen,
+                onExitFullscreen = onExitVideoFullscreen,
+                modifier = Modifier.fillMaxSize()
+            )
+            Surface(
+                onClick = { onToggleVideoFullscreen(false) },
+                shape = RoundedCornerShape(50),
+                color = Color(0xAA0F172A),
+                border = BorderStroke(1.dp, Color(0x44FFFFFF)),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(Icons.Filled.FullscreenExit, contentDescription = "Salir", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Text("Salir", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        return
+    }
+
     val currentShow = remember(config.schedule) { findCurrentProgram(config.schedule) }
+    val nextShow = remember(config.schedule) { findNextProgram(config.schedule) }
+    val currentProgress = remember(config.schedule) { calcProgramProgress(currentShow) }
+
     val displayTitle = if (liveMetadataTitle.isNotBlank() && liveMetadataTitle != "La Fan 96.9 FM") {
         liveMetadataTitle
     } else {
@@ -121,28 +163,50 @@ fun LaFanMainApp(
         Scaffold(
             containerColor = Color.Transparent,
             bottomBar = {
-                NavigationBar(containerColor = FrostedStrong) {
-                    BottomTab.entries.forEach { tab ->
-                        val selected = activeTab == tab
-                        val icon = when (tab) {
-                            BottomTab.HOME -> Icons.Outlined.Radio
-                            BottomTab.SCHEDULE -> Icons.Outlined.CalendarMonth
-                            BottomTab.WHATSAPP -> Icons.Outlined.ChatBubbleOutline
-                            BottomTab.SOCIAL -> Icons.Outlined.Public
+                Surface(
+                    color = FrostedStrong,
+                    border = BorderStroke(1.dp, FrostedBorder),
+                    shadowElevation = 0.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceAround,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        BottomTab.entries.forEach { tab ->
+                            val selected = activeTab == tab
+                            val icon = when (tab) {
+                                BottomTab.HOME -> Icons.Outlined.Radio
+                                BottomTab.SCHEDULE -> Icons.Outlined.CalendarMonth
+                                BottomTab.WHATSAPP -> Icons.Outlined.ChatBubbleOutline
+                                BottomTab.SOCIAL -> Icons.Outlined.Public
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { activeTab = tab }
+                                    .padding(vertical = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = tab.label,
+                                    tint = if (selected) CrimsonAccent else SlateMuted,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = tab.label,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) CrimsonAccent else SlateMuted
+                                )
+                            }
                         }
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { activeTab = tab },
-                            icon = { Icon(icon, contentDescription = tab.label) },
-                            label = { Text(tab.label, fontSize = 11.sp) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = CrimsonAccent,
-                                selectedTextColor = CrimsonAccent,
-                                unselectedIconColor = SlateMuted,
-                                unselectedTextColor = SlateMuted,
-                                indicatorColor = CrimsonAccent.copy(alpha = 0.10f)
-                            )
-                        )
                     }
                 }
             }
@@ -157,7 +221,7 @@ fun LaFanMainApp(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -166,28 +230,33 @@ fun LaFanMainApp(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Outlined.WbSunny, null, tint = CrimsonAccent, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Outlined.WbSunny, null, tint = CrimsonAccent, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("$weatherTemp · Castelli", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = InkPrimary)
                         }
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalIconButton(
-                            onClick = { showDrivingMode = true },
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = FrostedSurface)
+                        FrostedCard(
+                            cornerRadius = 50,
+                            modifier = Modifier.size(38.dp).clickable { showDrivingMode = true }
                         ) {
-                            Icon(Icons.Outlined.DirectionsCar, contentDescription = "Modo Conducción", tint = InkPrimary)
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                Icon(Icons.Outlined.DirectionsCar, contentDescription = "Modo Conducción", tint = InkPrimary, modifier = Modifier.size(19.dp))
+                            }
                         }
-                        FilledTonalIconButton(
-                            onClick = { showTimerDialog = true },
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = FrostedSurface)
+                        FrostedCard(
+                            cornerRadius = 50,
+                            modifier = Modifier.size(38.dp).clickable { showTimerDialog = true }
                         ) {
-                            Icon(
-                                Icons.Outlined.Schedule,
-                                contentDescription = "Temporizador",
-                                tint = if (sleepMinutesLeft > 0) CrimsonAccent else InkPrimary
-                            )
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                Icon(
+                                    Icons.Outlined.Schedule,
+                                    contentDescription = "Temporizador",
+                                    tint = if (sleepMinutesLeft > 0) CrimsonAccent else InkPrimary,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -200,15 +269,22 @@ fun LaFanMainApp(
                             isBuffering = isBuffering,
                             title = displayTitle,
                             artist = displayArtist,
+                            nextShowText = nextShow?.let { "${it.title} (${it.startTime})" } ?: "Programación 96.9 FM",
+                            programProgress = currentProgress,
                             sleepMinutesLeft = sleepMinutesLeft,
                             onTogglePlay = { onTogglePlay(config.station.streamAudioUrl) },
                             onPauseAudio = onPauseAudio,
+                            onAdjustVolume = onAdjustVolume,
+                            onOpenFullscreen = { onToggleVideoFullscreen(true) },
                             onEnterVideoFullscreen = onEnterVideoFullscreen,
                             onExitVideoFullscreen = onExitVideoFullscreen
                         )
-                        BottomTab.SCHEDULE -> ScheduleScreen(schedule = config.schedule)
+                        BottomTab.SCHEDULE -> ScheduleScreen(schedule = config.schedule, currentShowId = currentShow?.id)
                         BottomTab.WHATSAPP -> WhatsAppScreen(config = config)
-                        BottomTab.SOCIAL -> SocialScreen(config = config)
+                        BottomTab.SOCIAL -> SocialScreen(
+                            config = config,
+                            onOpenPrivacy = { showPrivacyModal = true }
+                        )
                     }
                 }
             }
@@ -219,6 +295,13 @@ fun LaFanMainApp(
                 sleepMinutesLeft = sleepMinutesLeft,
                 onSelectSleep = { mins -> sleepMinutesLeft = mins },
                 onDismiss = { showTimerDialog = false }
+            )
+        }
+
+        if (showPrivacyModal) {
+            PrivacyPolicyModal(
+                privacyUrl = config.branding.privacyPolicyUrl,
+                onDismiss = { showPrivacyModal = false }
             )
         }
 
@@ -236,19 +319,25 @@ fun LaFanMainApp(
     }
 }
 
-/* ========================= SPLASH SCREEN (3,7 SEGUNDOS) ========================= */
+/* ========================= SPLASH SCREEN (3,7 SEGUNDOS CON BARRA ANIMADA) ========================= */
 @Composable
 fun SplashScreen(
     onReady: (RemoteConfig, String) -> Unit,
     fetchConfig: suspend () -> RemoteConfig,
     fetchWeather: suspend (Double, Double) -> String
 ) {
-    val scale = remember { Animatable(0.88f) }
+    val scale = remember { Animatable(0.90f) }
+    val barProgress = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
         val configTask = async { fetchConfig() }
+        launch {
+            scale.animateTo(1f, animationSpec = tween(750, easing = FastOutSlowInEasing))
+        }
+        launch {
+            barProgress.animateTo(1f, animationSpec = tween(3600, easing = FastOutSlowInEasing))
+        }
         val minDelay = async { delay(3700L) }
-        scale.animateTo(1f, animationSpec = tween(900, easing = FastOutSlowInEasing))
         val cfg = configTask.await()
         val temp = fetchWeather(cfg.station.latitude, cfg.station.longitude)
         minDelay.await()
@@ -265,25 +354,45 @@ fun SplashScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.scale(scale.value)
         ) {
-            FrostedCard(cornerRadius = 28) {
+            FrostedCard(cornerRadius = 28, backgroundColor = Color.White) {
                 AsyncImage(
                     model = "https://i.ibb.co/v6PxPRYW/logo-512x512.png",
                     contentDescription = "La Fan 96.9 FM",
                     modifier = Modifier
-                        .padding(6.dp)
-                        .size(152.dp)
+                        .padding(8.dp)
+                        .size(144.dp)
                         .clip(RoundedCornerShape(22.dp))
                 )
             }
             Spacer(Modifier.height(22.dp))
-            Text("LA FAN 96.9 FM", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = InkPrimary)
-            Text("Juan José Castelli, Chaco", fontSize = 13.sp, color = SlateMuted)
+            Text("LA FAN 96.9 FM", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, color = InkPrimary)
+            Text("Juan José Castelli, Chaco", fontSize = 12.sp, color = SlateMuted)
+
+            Spacer(Modifier.height(24.dp))
+
+            // Barra de precarga animada (3,7s) igual a la vista previa HTML
+            Box(
+                modifier = Modifier
+                    .width(164.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(InkPrimary.copy(alpha = 0.10f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(barProgress.value)
+                        .clip(RoundedCornerShape(50))
+                        .background(CrimsonAccent)
+                )
+            }
         }
 
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 36.dp),
+                .navigationBarsPadding()
+                .padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(Modifier.width(40.dp).height(2.dp).background(CrimsonAccent))
@@ -307,9 +416,13 @@ fun HomeScreen(
     isBuffering: Boolean,
     title: String,
     artist: String,
+    nextShowText: String,
+    programProgress: Float,
     sleepMinutesLeft: Int,
     onTogglePlay: () -> Unit,
     onPauseAudio: () -> Unit,
+    onAdjustVolume: (Int) -> Unit,
+    onOpenFullscreen: () -> Unit,
     onEnterVideoFullscreen: (View, WebChromeClient.CustomViewCallback) -> Unit,
     onExitVideoFullscreen: () -> Unit
 ) {
@@ -321,48 +434,47 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 6.dp),
+            .padding(horizontal = 20.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             if (hasVideo) {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = !isTvMode,
-                        onClick = { isTvMode = false },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2)
-                    ) { Text("Radio FM") }
-                    SegmentedButton(
-                        selected = isTvMode,
-                        onClick = {
+                FrostedSegmentedControl(
+                    items = listOf("Radio FM", "Radio TV"),
+                    selectedIndex = if (isTvMode) 1 else 0,
+                    onSelect = { idx ->
+                        if (idx == 1) {
                             isTvMode = true
                             onPauseAudio()
-                        },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2)
-                    ) { Text("Radio TV") }
-                }
-                Spacer(Modifier.height(18.dp))
+                        } else {
+                            isTvMode = false
+                        }
+                    }
+                )
+                Spacer(Modifier.height(16.dp))
             }
 
             if (hasVideo && isTvMode) {
-                LocucionarVideoPlayer(
+                LocucionarVideoSection(
                     videoUrl = config.station.streamVideoUrl,
                     currentShowTitle = title,
                     whatsappNumber = config.contact.whatsappNumber,
                     onReturnFm = { isTvMode = false },
+                    onOpenFullscreen = onOpenFullscreen,
                     onEnterFullscreen = onEnterVideoFullscreen,
                     onExitFullscreen = onExitVideoFullscreen
                 )
             } else {
-                FrostedCard(cornerRadius = 28) {
+                // Portada cuadrada limpia (sin artefacto de doble marco)
+                FrostedCard(cornerRadius = 28, backgroundColor = Color.White) {
                     AsyncImage(
                         model = config.station.logoUrl,
                         contentDescription = "La Fan 96.9 FM",
                         modifier = Modifier
-                            .padding(6.dp)
-                            .size(184.dp)
-                            .clip(RoundedCornerShape(22.dp))
+                            .padding(8.dp)
+                            .size(176.dp)
+                            .clip(RoundedCornerShape(20.dp))
                     )
                 }
 
@@ -371,7 +483,7 @@ fun HomeScreen(
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = CrimsonAccent.copy(alpha = 0.10f),
-                    border = BorderStroke(1.dp, CrimsonAccent.copy(alpha = 0.25f))
+                    border = BorderStroke(1.dp, CrimsonAccent.copy(alpha = 0.22f))
                 ) {
                     Text(
                         text = if (sleepMinutesLeft > 0) "EN VIVO · APAGADO EN ${sleepMinutesLeft}M" else "EN VIVO · 96.9 FM",
@@ -382,7 +494,7 @@ fun HomeScreen(
                     )
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
 
                 Text(
                     text = title,
@@ -390,27 +502,57 @@ fun HomeScreen(
                     fontWeight = FontWeight.Bold,
                     color = InkPrimary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
                 )
                 Text(
                     text = artist,
                     fontSize = 13.sp,
                     color = SlateMuted,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+
+                // Barra de avance del programa actual + A continuación
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    modifier = Modifier
+                        .width(230.dp)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(InkPrimary.copy(alpha = 0.10f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(programProgress)
+                            .clip(RoundedCornerShape(50))
+                            .background(CrimsonAccent)
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "A continuación: $nextShowText",
+                    fontSize = 11.sp,
+                    color = SlateMuted,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(20.dp))
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(24.dp)
+                    horizontalArrangement = Arrangement.spacedBy(26.dp)
                 ) {
-                    FilledTonalIconButton(
-                        onClick = { shareApp(context, config.contact.social.website) },
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = FrostedSurface)
+                    FrostedCard(
+                        cornerRadius = 50,
+                        modifier = Modifier.size(46.dp).clickable { onAdjustVolume(1) }
                     ) {
-                        Icon(Icons.Outlined.Share, contentDescription = "Compartir", tint = InkPrimary)
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                            Icon(Icons.Outlined.VolumeUp, contentDescription = "Volumen", tint = InkPrimary, modifier = Modifier.size(21.dp))
+                        }
                     }
 
                     FloatingActionButton(
@@ -418,32 +560,35 @@ fun HomeScreen(
                         containerColor = if (isPlaying) CrimsonAccent else InkPrimary,
                         contentColor = Color.White,
                         shape = CircleShape,
-                        modifier = Modifier.size(72.dp)
+                        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
+                        modifier = Modifier.size(70.dp)
                     ) {
                         if (isBuffering) {
-                            CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
+                            CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp, modifier = Modifier.size(26.dp))
                         } else {
                             Icon(
                                 imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                                 contentDescription = if (isPlaying) "Pausar" else "Reproducir",
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(34.dp)
                             )
                         }
                     }
 
-                    FilledTonalIconButton(
-                        onClick = { openUrl(context, config.contact.social.website) },
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = FrostedSurface)
+                    FrostedCard(
+                        cornerRadius = 50,
+                        modifier = Modifier.size(46.dp).clickable { shareApp(context, config.contact.social.website) }
                     ) {
-                        Icon(Icons.Outlined.Language, contentDescription = "Web", tint = InkPrimary)
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                            Icon(Icons.Outlined.Share, contentDescription = "Compartir", tint = InkPrimary, modifier = Modifier.size(20.dp))
+                        }
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(18.dp))
 
-        // Banner comercial único directo a WhatsApp
+        // Banner comercial único con acento rojo lateral (fiel al HTML)
         if (config.contact.advertiseBanner.enabled) {
             val banner = config.contact.advertiseBanner
             FrostedCard(
@@ -453,41 +598,103 @@ fun HomeScreen(
                         val waUrl = "https://wa.me/${config.contact.whatsappNumber}?text=${Uri.encode(banner.whatsappMessage)}"
                         openUrl(context, waUrl)
                     },
-                borderColor = CrimsonAccent.copy(alpha = 0.35f)
+                cornerRadius = 18
             ) {
                 Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                        Text("ESPACIO COMERCIAL", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = CrimsonAccent)
-                        Text(banner.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = InkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(banner.subtitle, fontSize = 11.sp, color = SlateMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Surface(shape = RoundedCornerShape(50), color = CrimsonAccent) {
-                        Text(
-                            text = banner.cta,
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
+                    Box(
+                        modifier = Modifier
+                            .width(4.dp)
+                            .fillMaxHeight()
+                            .background(CrimsonAccent)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                            Text("ESPACIO COMERCIAL", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = CrimsonAccent)
+                            Text(banner.title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = InkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(banner.subtitle, fontSize = 11.sp, color = SlateMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Surface(shape = RoundedCornerShape(50), color = CrimsonAccent) {
+                            Text(
+                                text = banner.cta,
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
                     }
                 }
             }
         }
+
+        Spacer(Modifier.height(8.dp))
     }
 }
 
-/* ========================= RADIO TV IN-APP (LOCUCIONAR + FULLSCREEN + MENSAJE RÁPIDO) ========================= */
+/* ========================= WEBVIEW LOCUCIONAR REUTILIZABLE ========================= */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun LocucionarVideoPlayer(
+fun LocucionarWebView(
+    videoUrl: String,
+    onEnterFullscreen: (View, WebChromeClient.CustomViewCallback) -> Unit,
+    onExitFullscreen: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            WebView(ctx).apply {
+                setBackgroundColor(android.graphics.Color.BLACK)
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mediaPlaybackRequiresUserGesture = false
+                settings.loadWithOverviewMode = true
+                settings.useWideViewPort = true
+                settings.javaScriptCanOpenWindowsAutomatically = true
+                webChromeClient = object : WebChromeClient() {
+                    override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                        if (view != null && callback != null) {
+                            onEnterFullscreen(view, callback)
+                        }
+                    }
+                    override fun onHideCustomView() {
+                        onExitFullscreen()
+                    }
+                }
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                        return true
+                    }
+                }
+                loadUrl(videoUrl)
+            }
+        },
+        onRelease = { webView ->
+            webView.loadUrl("about:blank")
+            webView.destroy()
+        }
+    )
+}
+
+/* ========================= RADIO TV IN-APP (CON BOTÓN PANTALLA COMPLETA + GIRO HORIZONTAL) ========================= */
+@Composable
+fun LocucionarVideoSection(
     videoUrl: String,
     currentShowTitle: String,
     whatsappNumber: String,
     onReturnFm: () -> Unit,
+    onOpenFullscreen: () -> Unit,
     onEnterFullscreen: (View, WebChromeClient.CustomViewCallback) -> Unit,
     onExitFullscreen: () -> Unit
 ) {
@@ -496,52 +703,45 @@ fun LocucionarVideoPlayer(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .background(Color(0xFF0A0C10))
         ) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { ctx ->
-                    WebView(ctx).apply {
-                        setBackgroundColor(android.graphics.Color.BLACK)
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.mediaPlaybackRequiresUserGesture = false
-                        settings.loadWithOverviewMode = true
-                        settings.useWideViewPort = true
-                        webChromeClient = object : WebChromeClient() {
-                            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
-                                if (view != null && callback != null) {
-                                    onEnterFullscreen(view, callback)
-                                }
-                            }
-                            override fun onHideCustomView() {
-                                onExitFullscreen()
-                            }
-                        }
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                                return true // Mantiene al usuario dentro de la app
-                            }
-                        }
-                        loadUrl(videoUrl)
-                    }
-                },
-                onRelease = { webView ->
-                    webView.loadUrl("about:blank")
-                    webView.destroy()
-                }
+            LocucionarWebView(
+                videoUrl = videoUrl,
+                onEnterFullscreen = onEnterFullscreen,
+                onExitFullscreen = onExitFullscreen,
+                modifier = Modifier.fillMaxSize()
             )
+
+            // Botón nativo garantizado para maximizar y girar a horizontal
+            Surface(
+                onClick = onOpenFullscreen,
+                shape = RoundedCornerShape(50),
+                color = Color(0xBB0F172A),
+                border = BorderStroke(1.dp, Color(0x44FFFFFF)),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(Icons.Filled.Fullscreen, contentDescription = "Pantalla completa", tint = Color.White, modifier = Modifier.size(16.dp))
+                    Text("Girar / Maximizar", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
 
         // Programa al aire + Botón Solo Audio (FM)
-        FrostedCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 18) {
+        FrostedCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 16) {
             Row(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -551,30 +751,42 @@ fun LocucionarVideoPlayer(
                     Text("AL AIRE AHORA", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = CrimsonAccent)
                     Text(currentShowTitle, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = InkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                FilledTonalButton(
+                Surface(
                     onClick = onReturnFm,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    shape = RoundedCornerShape(50),
+                    color = InkPrimary.copy(alpha = 0.08f)
                 ) {
-                    Text("Solo Audio (FM)", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Solo Audio (FM)",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = InkPrimary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
                 }
             }
         }
 
         // Barra de mensaje rápido al vivo -> WhatsApp del estudio
-        FrostedCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 18) {
+        FrostedCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 16) {
             Row(
-                modifier = Modifier.padding(8.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedTextField(
                     value = quickMsg,
                     onValueChange = { quickMsg = it },
-                    placeholder = { Text("Escribí tu mensaje para el vivo...", fontSize = 12.sp) },
+                    placeholder = { Text("Escribí tu mensaje para el vivo...", fontSize = 12.sp, color = SlateMuted) },
                     singleLine = true,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp)
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent
+                    ),
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(6.dp))
                 FilledIconButton(
                     onClick = {
                         if (quickMsg.isBlank()) {
@@ -585,9 +797,10 @@ fun LocucionarVideoPlayer(
                             quickMsg = ""
                         }
                     },
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = CrimsonAccent, contentColor = Color.White)
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = CrimsonAccent, contentColor = Color.White),
+                    modifier = Modifier.size(40.dp)
                 ) {
-                    Icon(Icons.Filled.Send, contentDescription = "Enviar al vivo")
+                    Icon(Icons.Filled.Send, contentDescription = "Enviar al vivo", modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -596,9 +809,9 @@ fun LocucionarVideoPlayer(
 
 /* ========================= GRILLA REAL DE PROGRAMACIÓN ========================= */
 @Composable
-fun ScheduleScreen(schedule: List<ScheduleProgram>) {
+fun ScheduleScreen(schedule: List<ScheduleProgram>, currentShowId: String?) {
     val context = LocalContext.current
-    var selectedGroup by remember { mutableStateOf(0) } // 0=Lun-Vie, 1=Sáb, 2=Dom
+    var selectedGroup by remember { mutableStateOf(0) }
     val reminders = remember { mutableStateMapOf<String, Boolean>() }
 
     val filtered = remember(schedule, selectedGroup) {
@@ -615,18 +828,14 @@ fun ScheduleScreen(schedule: List<ScheduleProgram>) {
             .padding(horizontal = 20.dp)
     ) {
         Text("Grilla de Programación", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = InkPrimary)
-        Text("Tocá la campana para agendar un recordatorio.", fontSize = 12.sp, color = SlateMuted)
+        Text("Activá la campana para recibir un recordatorio.", fontSize = 12.sp, color = SlateMuted)
         Spacer(Modifier.height(12.dp))
 
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            listOf("Lun a Vie", "Sábado", "Domingo").forEachIndexed { idx, label ->
-                SegmentedButton(
-                    selected = selectedGroup == idx,
-                    onClick = { selectedGroup = idx },
-                    shape = SegmentedButtonDefaults.itemShape(idx, 3)
-                ) { Text(label, fontSize = 12.sp) }
-            }
-        }
+        FrostedSegmentedControl(
+            items = listOf("Lun a Vie", "Sábado", "Domingo"),
+            selectedIndex = selectedGroup,
+            onSelect = { selectedGroup = it }
+        )
 
         Spacer(Modifier.height(12.dp))
 
@@ -636,9 +845,14 @@ fun ScheduleScreen(schedule: List<ScheduleProgram>) {
         ) {
             items(filtered, key = { it.id }) { show ->
                 val isReminderOn = reminders[show.id] == true
-                FrostedCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 18) {
+                val isLive = show.id == currentShowId
+                FrostedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 18,
+                    borderColor = if (isLive) CrimsonAccent.copy(alpha = 0.45f) else FrostedBorder
+                ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -650,23 +864,36 @@ fun ScheduleScreen(schedule: List<ScheduleProgram>) {
                                         Text(show.dayTag.uppercase(), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = InkPrimary, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                                     }
                                 }
+                                if (isLive) {
+                                    Surface(shape = RoundedCornerShape(6.dp), color = CrimsonAccent) {
+                                        Text("AL AIRE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                    }
+                                }
                             }
-                            Spacer(Modifier.height(2.dp))
-                            Text(show.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = InkPrimary)
-                            Text(show.hosts, fontSize = 12.sp, color = SlateMuted)
+                            Spacer(Modifier.height(3.dp))
+                            Text(show.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = InkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(show.hosts, fontSize = 12.sp, color = SlateMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
 
-                        IconButton(onClick = {
-                            val next = !isReminderOn
-                            reminders[show.id] = next
-                            val msg = if (next) "Recordatorio activado: ${show.title}" else "Recordatorio quitado"
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                        }) {
-                            Icon(
-                                imageVector = if (isReminderOn) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsNone,
-                                contentDescription = "Recordatorio",
-                                tint = if (isReminderOn) CrimsonAccent else SlateMuted
-                            )
+                        Surface(
+                            onClick = {
+                                val next = !isReminderOn
+                                reminders[show.id] = next
+                                val msg = if (next) "Recordatorio activado: ${show.title}" else "Recordatorio quitado"
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            },
+                            shape = CircleShape,
+                            color = if (isReminderOn) CrimsonAccent else InkPrimary.copy(alpha = 0.06f),
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                Icon(
+                                    imageVector = if (isReminderOn) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsNone,
+                                    contentDescription = "Recordatorio",
+                                    tint = if (isReminderOn) Color.White else SlateMuted,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -679,7 +906,11 @@ fun ScheduleScreen(schedule: List<ScheduleProgram>) {
 @Composable
 fun WhatsAppScreen(config: RemoteConfig) {
     val context = LocalContext.current
-    val categories = listOf("Saludo / Pedido", "Sorteo", "Reclamos")
+    val categories = listOf(
+        Triple("Saludo / Pedido", Icons.Outlined.MusicNote, 0),
+        Triple("Sorteo", Icons.Outlined.CardGiftcard, 1),
+        Triple("Reclamos", Icons.Outlined.WarningAmber, 2)
+    )
     val services = listOf("Corte de luz", "Falta de agua", "Alumbrado público", "Calles / Basura", "Otro servicio")
 
     var selectedCat by remember { mutableStateOf(0) }
@@ -689,6 +920,13 @@ fun WhatsAppScreen(config: RemoteConfig) {
     var selectedService by remember { mutableStateOf(services[0]) }
     var serviceMenuOpen by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = Color.White,
+        unfocusedContainerColor = Color(0xD9FFFFFF),
+        focusedBorderColor = InkPrimary,
+        unfocusedBorderColor = FrostedBorder
+    )
 
     val previewText = remember(selectedCat, name, dni, barrio, selectedService, message) {
         val cleanName = name.trim().ifBlank { "Oyente" }
@@ -710,21 +948,45 @@ fun WhatsAppScreen(config: RemoteConfig) {
         Text("WhatsApp del Estudio", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = InkPrimary)
         Text("Línea directa ${config.contact.whatsappDisplay} · Elegí el motivo.", fontSize = 12.sp, color = SlateMuted)
 
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            categories.forEachIndexed { idx, label ->
-                SegmentedButton(
-                    selected = selectedCat == idx,
-                    onClick = { selectedCat = idx },
-                    shape = SegmentedButtonDefaults.itemShape(idx, categories.size)
-                ) { Text(label, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            categories.forEach { (label, icon, idx) ->
+                val active = selectedCat == idx
+                FrostedCard(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { selectedCat = idx },
+                    cornerRadius = 14,
+                    backgroundColor = if (active) CrimsonAccent.copy(alpha = 0.10f) else FrostedSurface,
+                    borderColor = if (active) CrimsonAccent else FrostedBorder
+                ) {
+                    Column(
+                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(icon, contentDescription = null, tint = if (active) CrimsonAccent else SlateMuted, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = label,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (active) CrimsonAccent else SlateMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
 
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("Nombre") },
+            label = { Text("Nombre", fontSize = 12.sp) },
             singleLine = true,
+            colors = fieldColors,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp)
         )
@@ -734,16 +996,18 @@ fun WhatsAppScreen(config: RemoteConfig) {
                 OutlinedTextField(
                     value = dni,
                     onValueChange = { if (it.length <= 3) dni = it.filter(Char::isDigit) },
-                    label = { Text("Últ. 3 DNI") },
+                    label = { Text("Últ. 3 DNI", fontSize = 12.sp) },
                     singleLine = true,
+                    colors = fieldColors,
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp)
                 )
                 OutlinedTextField(
                     value = barrio,
                     onValueChange = { barrio = it },
-                    label = { Text("Barrio") },
+                    label = { Text("Barrio", fontSize = 12.sp) },
                     singleLine = true,
+                    colors = fieldColors,
                     modifier = Modifier.weight(1.4f),
                     shape = RoundedCornerShape(14.dp)
                 )
@@ -754,8 +1018,9 @@ fun WhatsAppScreen(config: RemoteConfig) {
             OutlinedTextField(
                 value = barrio,
                 onValueChange = { barrio = it },
-                label = { Text("Barrio") },
+                label = { Text("Barrio", fontSize = 12.sp) },
                 singleLine = true,
+                colors = fieldColors,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp)
             )
@@ -767,8 +1032,9 @@ fun WhatsAppScreen(config: RemoteConfig) {
                     value = selectedService,
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Tipo de reclamo por servicio") },
+                    label = { Text("Tipo de reclamo por servicio", fontSize = 12.sp) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = serviceMenuOpen) },
+                    colors = fieldColors,
                     modifier = Modifier.menuAnchor().fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 )
@@ -794,23 +1060,25 @@ fun WhatsAppScreen(config: RemoteConfig) {
             onValueChange = { message = it },
             label = {
                 Text(
-                    when (selectedCat) {
+                    text = when (selectedCat) {
                         2 -> "Detalle del reclamo"
                         1 -> "Mensaje"
                         else -> "Mensaje o canción pedida"
-                    }
+                    },
+                    fontSize = 12.sp
                 )
             },
             minLines = 3,
+            colors = fieldColors,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp)
         )
 
-        FrostedCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 16) {
+        FrostedCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 14) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Text("VISTA PREVIA EN ESTUDIO", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = SlateMuted)
                 Spacer(Modifier.height(4.dp))
-                Text(previewText, fontSize = 12.sp, color = InkPrimary)
+                Text(previewText, fontSize = 12.sp, color = InkPrimary, lineHeight = 17.sp)
             }
         }
 
@@ -820,21 +1088,21 @@ fun WhatsAppScreen(config: RemoteConfig) {
                 openUrl(context, url)
             },
             colors = ButtonDefaults.buttonColors(containerColor = InkPrimary),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth().height(52.dp)
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().height(50.dp)
         ) {
             Icon(Icons.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("Enviar al Estudio", fontWeight = FontWeight.Bold)
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
     }
 }
 
-/* ========================= REDES Y CONTACTO ========================= */
+/* ========================= REDES Y CONTACTO (POLÍTICA INTERNA) ========================= */
 @Composable
-fun SocialScreen(config: RemoteConfig) {
+fun SocialScreen(config: RemoteConfig, onOpenPrivacy: () -> Unit) {
     val context = LocalContext.current
 
     Column(
@@ -847,7 +1115,7 @@ fun SocialScreen(config: RemoteConfig) {
         Text("Redes y Contacto", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = InkPrimary)
         Text("Conectá con La Fan 96.9 FM en sus canales oficiales.", fontSize = 12.sp, color = SlateMuted)
 
-        FrostedCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 22) {
+        FrostedCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 20) {
             Column {
                 SocialRow(Icons.Outlined.Public, "Facebook", "RADIO FAN CASTELLI CHACO") { openUrl(context, config.contact.social.facebook) }
                 HorizontalDivider(color = FrostedBorder)
@@ -859,11 +1127,11 @@ fun SocialScreen(config: RemoteConfig) {
                 HorizontalDivider(color = FrostedBorder)
                 SocialRow(Icons.Outlined.Share, "Compartir App", "Recomendá La Fan 96.9 FM") { shareApp(context, config.contact.social.website) }
                 HorizontalDivider(color = FrostedBorder)
-                SocialRow(Icons.Outlined.Shield, "Política de Privacidad", "Seguridad y datos") { openUrl(context, config.branding.privacyPolicyUrl) }
+                SocialRow(Icons.Outlined.Shield, "Política de Privacidad", "Ver seguridad y datos en la app", onClick = onOpenPrivacy)
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             text = "La Fan 96.9 FM · Juan José Castelli, Chaco\nDesarrollado por ${config.branding.producerSignature}",
             fontSize = 11.sp,
@@ -871,6 +1139,7 @@ fun SocialScreen(config: RemoteConfig) {
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
+        Spacer(Modifier.height(10.dp))
     }
 }
 
@@ -880,18 +1149,117 @@ private fun SocialRow(icon: ImageVector, title: String, subtitle: String, onClic
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(icon, contentDescription = null, tint = CrimsonAccent)
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(InkPrimary.copy(alpha = 0.06f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = InkPrimary, modifier = Modifier.size(18.dp))
+            }
             Column {
                 Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = InkPrimary)
                 Text(subtitle, fontSize = 11.sp, color = SlateMuted)
             }
         }
-        Icon(Icons.Outlined.OpenInNew, contentDescription = null, tint = SlateMuted, modifier = Modifier.size(16.dp))
+        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = SlateMuted, modifier = Modifier.size(18.dp))
+    }
+}
+
+/* ========================= POLÍTICA DE PRIVACIDAD INTERNA ========================= */
+@Composable
+fun PrivacyPolicyModal(privacyUrl: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0x990F172A))
+            .clickable(onClick = onDismiss)
+            .padding(18.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        FrostedCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.84f)
+                .clickable(enabled = false) {},
+            cornerRadius = 24,
+            backgroundColor = Color(0xFFF4F7FB)
+        ) {
+            Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Outlined.Shield, contentDescription = null, tint = CrimsonAccent)
+                        Text("Privacidad y Seguridad", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = InkPrimary)
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Filled.Close, contentDescription = "Cerrar", tint = InkPrimary)
+                    }
+                }
+
+                HorizontalDivider(color = FrostedBorder, modifier = Modifier.padding(vertical = 8.dp))
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("La Fan 96.9 FM · Juan José Castelli, Chaco", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CrimsonAccent)
+                    Text(
+                        "La aplicación oficial de La Fan 96.9 FM, desarrollada por Comunicarte Argentina, respeta y protege la privacidad de todos sus oyentes.",
+                        fontSize = 13.sp, color = InkPrimary, lineHeight = 19.sp
+                    )
+
+                    PolicySection("1. Sin recopilación de datos", "Esta aplicación no recopila, almacena, vende ni comparte datos personales en servidores propios ni de terceros, y no integra rastreadores publicitarios.")
+                    PolicySection("2. Mensajes por WhatsApp", "Los datos que escribís voluntariamente en el apartado de contacto (nombre, barrio, últimos 3 del DNI para sorteos o reclamos) se envían únicamente cuando tocás Enviar, abriendo directamente tu WhatsApp hacia el estudio (+54 9 3644 505005).")
+                    PolicySection("3. Permisos de la aplicación", "• Internet y red: para reproducir la FM, Radio TV en vivo, clima de Castelli y grilla.\n• Servicio multimedia: para mantener la radio sonando con pantalla bloqueada y Bluetooth del auto.\n• Notificaciones: para controles del reproductor y recordatorios.")
+                    PolicySection("4. Seguridad", "Todas las conexiones de audio, video y datos utilizan cifrado en tránsito HTTPS / TLS.")
+                    PolicySection("5. Contacto", "Consultas sobre privacidad y soporte: fmradiofan@hotmail.com")
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { openUrl(context, privacyUrl) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Ver web", fontSize = 12.sp, color = InkPrimary)
+                    }
+                    Button(
+                        onClick = onDismiss,
+                        colors = ButtonDefaults.buttonColors(containerColor = CrimsonAccent),
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Entendido", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PolicySection(title: String, body: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = InkPrimary)
+        Text(body, fontSize = 12.sp, color = SlateMuted, lineHeight = 18.sp)
     }
 }
 
@@ -947,6 +1315,8 @@ fun DrivingModeOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(DriveBg)
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(24.dp),
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -1027,9 +1397,9 @@ fun DrivingModeOverlay(
 }
 
 /* ========================= HELPERS ========================= */
-private fun findCurrentProgram(schedule: List<ScheduleProgram>): ScheduleProgram? {
+private fun currentDayOfWeek1To7(): Int {
     val cal = Calendar.getInstance()
-    val dow = when (cal.get(Calendar.DAY_OF_WEEK)) {
+    return when (cal.get(Calendar.DAY_OF_WEEK)) {
         Calendar.MONDAY -> 1
         Calendar.TUESDAY -> 2
         Calendar.WEDNESDAY -> 3
@@ -1038,13 +1408,34 @@ private fun findCurrentProgram(schedule: List<ScheduleProgram>): ScheduleProgram
         Calendar.SATURDAY -> 6
         else -> 7
     }
+}
+
+private fun findCurrentProgram(schedule: List<ScheduleProgram>): ScheduleProgram? {
+    val cal = Calendar.getInstance()
+    val dow = currentDayOfWeek1To7()
     val nowMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
     return schedule.firstOrNull { prog ->
         if (dow !in prog.days) return@firstOrNull false
-        val start = parseMinutes(prog.startTime)
-        val end = parseMinutes(prog.endTime)
-        nowMinutes in start until end
+        nowMinutes in parseMinutes(prog.startTime) until parseMinutes(prog.endTime)
     }
+}
+
+private fun findNextProgram(schedule: List<ScheduleProgram>): ScheduleProgram? {
+    val cal = Calendar.getInstance()
+    val dow = currentDayOfWeek1To7()
+    val nowMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+    val today = schedule.filter { dow in it.days }.sortedBy { parseMinutes(it.startTime) }
+    return today.firstOrNull { parseMinutes(it.startTime) > nowMinutes } ?: today.firstOrNull()
+}
+
+private fun calcProgramProgress(prog: ScheduleProgram?): Float {
+    if (prog == null) return 0.5f
+    val cal = Calendar.getInstance()
+    val nowMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+    val start = parseMinutes(prog.startTime)
+    val end = parseMinutes(prog.endTime)
+    if (end <= start) return 0.5f
+    return ((nowMinutes - start).toFloat() / (end - start).toFloat()).coerceIn(0.05f, 1f)
 }
 
 private fun parseMinutes(hhmm: String): Int {

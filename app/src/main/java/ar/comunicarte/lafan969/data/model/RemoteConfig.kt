@@ -88,5 +88,5 @@ data class ScheduleProgram(
 @Serializable
 data class BrandingConfig(
     @SerialName("producer_signature") val producerSignature: String = "Comunicarte Argentina",
-    @SerialName("privacy_policy_url") val privacyPolicyUrl: String = "https://comunicarteargentina.github.io/la-fan-969-android/privacy-policy.html"
+    @SerialName("privacy_policy_url") val privacyPolicyUrl: String = "https://radiobroadway3-pixel.github.io/politicas-apps/politica-lafan969.html"
 )
