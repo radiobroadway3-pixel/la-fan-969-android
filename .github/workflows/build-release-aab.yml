@@ -25,6 +25,57 @@ jobs:
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
+      - name: Generar iconos oficiales de La Fan 96.9 FM
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - << 'PYEOF'
+          import os, urllib.request
+          from PIL import Image, ImageDraw
+
+          url = "https://i.ibb.co/v6PxPRYW/logo-512x512.png"
+          req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+          with urllib.request.urlopen(req, timeout=20) as r:
+              with open("logo_src.png", "wb") as f:
+                  f.write(r.read())
+
+          src = Image.open("logo_src.png").convert("RGBA")
+
+          # Foreground Adaptive Icon (432x432 con zona segura 280x280 centrada)
+          fg_dir = "app/src/main/res/drawable-xxxhdpi"
+          os.makedirs(fg_dir, exist_ok=True)
+          old_xml = "app/src/main/res/drawable/ic_launcher_foreground.xml"
+          if os.path.exists(old_xml):
+              os.remove(old_xml)
+          fg = Image.new("RGBA", (432, 432), (255, 255, 255, 0))
+          inner = src.resize((280, 280), Image.LANCZOS)
+          fg.paste(inner, ((432 - 280) // 2, (432 - 280) // 2), inner)
+          fg.save(os.path.join(fg_dir, "ic_launcher_foreground.png"))
+
+          # Mipmaps clasicos y redondos para todos los launchers Android
+          densities = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          for folder, size in densities.items():
+              out_dir = os.path.join("app/src/main/res", folder)
+              os.makedirs(out_dir, exist_ok=True)
+              sq = Image.new("RGBA", (size, size), (255, 255, 255, 255))
+              pad = int(size * 0.08)
+              logo_r = src.resize((size - pad * 2, size - pad * 2), Image.LANCZOS)
+              sq.paste(logo_r, (pad, pad), logo_r)
+              sq.save(os.path.join(out_dir, "ic_launcher.png"))
+
+              mask = Image.new("L", (size, size), 0)
+              ImageDraw.Draw(mask).ellipse((0, 0, size, size), fill=255)
+              rnd = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+              rnd.paste(sq, (0, 0), mask)
+              rnd.save(os.path.join(out_dir, "ic_launcher_round.png"))
+          PYEOF
+          rm -f logo_src.png
+
       - name: Configurar Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
         with:
