@@ -24,11 +24,14 @@ android {
     signingConfigs {
         create("release") {
             val keystoreFile = file("release.jks")
-            if (keystoreFile.exists()) {
+            val storePass = System.getenv("KEYSTORE_PASSWORD").orEmpty()
+            val alias = System.getenv("KEY_ALIAS").orEmpty()
+            val keyPass = System.getenv("KEY_PASSWORD").orEmpty()
+            if (keystoreFile.exists() && storePass.isNotBlank() && alias.isNotBlank() && keyPass.isNotBlank()) {
                 storeFile = keystoreFile
-                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
-                keyAlias = System.getenv("KEY_ALIAS") ?: ""
-                keyPassword = System.getenv("KEY_PASSWORD") ?: ""
+                storePassword = storePass
+                keyAlias = alias
+                keyPassword = keyPass
             }
         }
     }
@@ -38,7 +41,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             val releaseSigning = signingConfigs.findByName("release")
-            if (releaseSigning?.storeFile != null) {
+            if (releaseSigning?.storeFile?.exists() == true) {
                 signingConfig = releaseSigning
             }
             proguardFiles(
