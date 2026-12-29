@@ -43,9 +43,12 @@ jobs:
           # Foreground Adaptive Icon (432x432 con zona segura 280x280 centrada)
           fg_dir = "app/src/main/res/drawable-xxxhdpi"
           os.makedirs(fg_dir, exist_ok=True)
-          old_xml = "app/src/main/res/drawable/ic_launcher_foreground.xml"
-          if os.path.exists(old_xml):
-              os.remove(old_xml)
+          for xml_path in (
+              "app/src/main/res/drawable/ic_launcher_foreground.xml",
+              "app/src/main/res/drawable-v24/ic_launcher_foreground.xml",
+          ):
+              if os.path.exists(xml_path):
+                  os.remove(xml_path)
           fg = Image.new("RGBA", (432, 432), (255, 255, 255, 0))
           inner = src.resize((280, 280), Image.LANCZOS)
           fg.paste(inner, ((432 - 280) // 2, (432 - 280) // 2), inner)
