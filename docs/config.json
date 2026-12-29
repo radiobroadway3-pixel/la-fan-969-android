@@ -1,0 +1,238 @@
+{
+  "schema_version": 3,
+  "station": {
+    "name": "La Fan 96.9 FM",
+    "slogan": "Juan José Castelli, Chaco",
+    "city": "Juan José Castelli",
+    "province": "Chaco",
+    "latitude": -25.9472,
+    "longitude": -60.6195,
+    "logo_url": "https://i.ibb.co/v6PxPRYW/logo-512x512.png",
+    "stream_audio_url": "https://streaming5.locucionar.com/proxy/radiofan969?mp=/stream",
+    "stream_video_url": "https://streaming7.locucionar.com:2020/VideoPlayer/radiofan969?autoplay=1",
+    "youtube_channel_url": "https://www.youtube.com/@radiofanenvivo"
+  },
+  "contact": {
+    "whatsapp_number": "5493644505005",
+    "whatsapp_display": "3644 505005",
+    "advertise_banner": {
+      "enabled": true,
+      "title": "¿Querés publicitar en La Fan?",
+      "subtitle": "Sumá tu negocio a la tanda comercial de 96.9 FM",
+      "cta": "Consultar",
+      "whatsapp_message": "Hola, quiero sumar mi negocio a la tanda publicitaria de La Fan 96.9 FM."
+    },
+    "social": {
+      "facebook": "https://www.facebook.com/search/top?q=RADIO%20FAN%20CASTELLI%20CHACO",
+      "instagram": "https://www.instagram.com/radio_fan96.9/",
+      "youtube": "https://www.youtube.com/@radiofanenvivo",
+      "website": "https://www.lafanradio.com/index.php"
+    }
+  },
+  "schedule": [
+    {
+      "id": "lv_01",
+      "title": "Todo a su Medina",
+      "hosts": "César Medina y Roxi Rach",
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "start_time": "08:00",
+      "end_time": "12:00",
+      "day_tag": ""
+    },
+    {
+      "id": "lv_02",
+      "title": "Se va la segunda",
+      "hosts": "Damián Zárate",
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "start_time": "12:00",
+      "end_time": "13:00",
+      "day_tag": ""
+    },
+    {
+      "id": "lv_03",
+      "title": "Roja Directa",
+      "hosts": "Daniel Kiatkovsky",
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "start_time": "13:00",
+      "end_time": "14:00",
+      "day_tag": ""
+    },
+    {
+      "id": "lv_04",
+      "title": "Mirá quién llegó",
+      "hosts": "Sole Luna",
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "start_time": "14:00",
+      "end_time": "16:00",
+      "day_tag": ""
+    },
+    {
+      "id": "lv_05",
+      "title": "Vení Conmigo",
+      "hosts": "La Fan 96.9 FM",
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "start_time": "16:00",
+      "end_time": "18:00",
+      "day_tag": ""
+    },
+    {
+      "id": "lv_06",
+      "title": "Bajo el mismo cielo",
+      "hosts": "Marcos Medina",
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "start_time": "18:00",
+      "end_time": "20:00",
+      "day_tag": ""
+    },
+    {
+      "id": "lun_01",
+      "title": "Mariposas en la panza",
+      "hosts": "Mónica",
+      "days": [
+        1
+      ],
+      "start_time": "20:00",
+      "end_time": "22:00",
+      "day_tag": "Lunes"
+    },
+    {
+      "id": "jue_01",
+      "title": "Sexto Sentido",
+      "hosts": "Abel Zalazar",
+      "days": [
+        4
+      ],
+      "start_time": "20:00",
+      "end_time": "22:00",
+      "day_tag": "Jueves"
+    },
+    {
+      "id": "vie_01",
+      "title": "La Peña de Vence",
+      "hosts": "Cristian Vence",
+      "days": [
+        5
+      ],
+      "start_time": "20:00",
+      "end_time": "22:00",
+      "day_tag": "Viernes"
+    },
+    {
+      "id": "sab_01",
+      "title": "Noticias Radio Fan",
+      "hosts": "César Medina y Equipo",
+      "days": [
+        6
+      ],
+      "start_time": "08:00",
+      "end_time": "10:00",
+      "day_tag": ""
+    },
+    {
+      "id": "sab_02",
+      "title": "El Preferido del Sábado",
+      "hosts": "Sergio Stoiko",
+      "days": [
+        6
+      ],
+      "start_time": "10:00",
+      "end_time": "12:00",
+      "day_tag": ""
+    },
+    {
+      "id": "sab_03",
+      "title": "La Peña de Vence",
+      "hosts": "Cristian Vence",
+      "days": [
+        6
+      ],
+      "start_time": "12:00",
+      "end_time": "14:00",
+      "day_tag": ""
+    },
+    {
+      "id": "sab_04",
+      "title": "El Purajhey del Litoral",
+      "hosts": "Carlos y Mario Sierra",
+      "days": [
+        6
+      ],
+      "start_time": "18:00",
+      "end_time": "20:00",
+      "day_tag": ""
+    },
+    {
+      "id": "dom_01",
+      "title": "Abriendo Caminos",
+      "hosts": "Mónica Charole",
+      "days": [
+        7
+      ],
+      "start_time": "08:00",
+      "end_time": "10:00",
+      "day_tag": ""
+    },
+    {
+      "id": "dom_02",
+      "title": "Tradiciones Alemanas",
+      "hosts": "Roxi Groh",
+      "days": [
+        7
+      ],
+      "start_time": "10:00",
+      "end_time": "13:00",
+      "day_tag": ""
+    },
+    {
+      "id": "dom_03",
+      "title": "La Troba",
+      "hosts": "Humberto Falcón",
+      "days": [
+        7
+      ],
+      "start_time": "13:00",
+      "end_time": "15:00",
+      "day_tag": ""
+    }
+  ],
+  "branding": {
+    "producer_signature": "Comunicarte Argentina",
+    "privacy_policy_url": "https://comunicarteargentina.github.io/la-fan-969-android/privacy-policy.html"
+  }
+}
