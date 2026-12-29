@@ -576,7 +576,7 @@ fun HomeScreen(
 
                     FrostedCard(
                         cornerRadius = 50,
-                        modifier = Modifier.size(46.dp).clickable { shareApp(context, config.contact.social.website) }
+                        modifier = Modifier.size(46.dp).clickable { shareApp(context, "ar.comunicarte.lafan969") }
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                             Icon(Icons.Outlined.Share, contentDescription = "Compartir", tint = InkPrimary, modifier = Modifier.size(20.dp))
@@ -1125,7 +1125,7 @@ fun SocialScreen(config: RemoteConfig, onOpenPrivacy: () -> Unit) {
                 HorizontalDivider(color = FrostedBorder)
                 SocialRow(Icons.Outlined.Language, "Sitio Web", "lafanradio.com") { openUrl(context, config.contact.social.website) }
                 HorizontalDivider(color = FrostedBorder)
-                SocialRow(Icons.Outlined.Share, "Compartir App", "Recomendá La Fan 96.9 FM") { shareApp(context, config.contact.social.website) }
+                SocialRow(Icons.Outlined.Share, "Compartir App", "Recomendá La Fan 96.9 FM") { shareApp(context, "ar.comunicarte.lafan969") }
                 HorizontalDivider(color = FrostedBorder)
                 SocialRow(Icons.Outlined.Shield, "Política de Privacidad", "Ver seguridad y datos en la app", onClick = onOpenPrivacy)
             }
@@ -1452,10 +1452,10 @@ private fun openUrl(context: Context, url: String) {
         Toast.makeText(context, "No se pudo abrir el enlace", Toast.LENGTH_SHORT).show()
     }
 }
-
-private fun shareApp(context: Context, webUrl: String) {
+private fun shareApp(context: Context, packageName: String) {
+    val playUrl = "https://play.google.com/store/apps/details?id=$packageName"
     val sendIntent = Intent(Intent.ACTION_SEND).apply {
-        putExtra(Intent.EXTRA_TEXT, "Escuchá La Fan 96.9 FM de Juan José Castelli, Chaco en vivo: $webUrl")
+        putExtra(Intent.EXTRA_TEXT, "Escuchá La Fan 96.9 FM de Juan José Castelli, Chaco y descargá la app: $playUrl")
         type = "text/plain"
     }
     context.startActivity(Intent.createChooser(sendIntent, "Compartir La Fan 96.9 FM"))
