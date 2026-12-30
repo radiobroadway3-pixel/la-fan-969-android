@@ -19,9 +19,10 @@ data class RemoteConfig(
             ScheduleProgram("lv_02", "Se va la segunda", "Damián Zárate", listOf(1,2,3,4,5), "12:00", "13:00", ""),
             ScheduleProgram("lv_03", "Roja Directa", "Daniel Kiatkovsky", listOf(1,2,3,4,5), "13:00", "14:00", ""),
             ScheduleProgram("lv_04", "Mirá quién llegó", "Sole Luna", listOf(1,2,3,4,5), "14:00", "16:00", ""),
-            ScheduleProgram("lv_05", "Vení Conmigo", "La Fan 96.9 FM", listOf(1,2,3,4,5), "16:00", "18:00", ""),
+            ScheduleProgram("lv_05", "Vení Conmigo", "Ezequiel Riquel", listOf(1,2,3,4,5), "16:00", "18:00", ""),
             ScheduleProgram("lv_06", "Bajo el mismo cielo", "Marcos Medina", listOf(1,2,3,4,5), "18:00", "20:00", ""),
-            ScheduleProgram("lun_01", "Mariposas en la panza", "Mónica", listOf(1), "20:00", "22:00", "Lunes"),
+            ScheduleProgram("lun_01", "Mariposas en la panza", "Mónica Rolón", listOf(1), "20:00", "22:00", "Lunes"),
+            ScheduleProgram("mar_01", "El Viaje", "Vero Detzel y Gise Ortiz", listOf(2), "20:00", "22:00", "Martes"),
             ScheduleProgram("jue_01", "Sexto Sentido", "Abel Zalazar", listOf(4), "20:00", "22:00", "Jueves"),
             ScheduleProgram("vie_01", "La Peña de Vence", "Cristian Vence", listOf(5), "20:00", "22:00", "Viernes"),
             ScheduleProgram("sab_01", "Noticias Radio Fan", "César Medina y Equipo", listOf(6), "08:00", "10:00", ""),
@@ -63,6 +64,7 @@ data class AdvertiseBanner(
     val title: String = "¿Querés publicitar en La Fan?",
     val subtitle: String = "Sumá tu negocio a la tanda comercial de 96.9 FM",
     val cta: String = "Consultar",
+    @SerialName("whatsapp_number") val whatsappNumber: String = "5493644798081",
     @SerialName("whatsapp_message") val whatsappMessage: String = "Hola, quiero sumar mi negocio a la tanda publicitaria de La Fan 96.9 FM."
 )
 

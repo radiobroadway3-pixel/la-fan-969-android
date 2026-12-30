@@ -20,6 +20,7 @@
       "title": "¿Querés publicitar en La Fan?",
       "subtitle": "Sumá tu negocio a la tanda comercial de 96.9 FM",
       "cta": "Consultar",
+      "whatsapp_number": "5493644798081",
       "whatsapp_message": "Hola, quiero sumar mi negocio a la tanda publicitaria de La Fan 96.9 FM."
     },
     "social": {
@@ -93,7 +94,7 @@
     {
       "id": "lv_05",
       "title": "Vení Conmigo",
-      "hosts": "La Fan 96.9 FM",
+      "hosts": "Ezequiel Riquel",
       "days": [
         1,
         2,
@@ -123,13 +124,24 @@
     {
       "id": "lun_01",
       "title": "Mariposas en la panza",
-      "hosts": "Mónica",
+      "hosts": "Mónica Rolón",
       "days": [
         1
       ],
       "start_time": "20:00",
       "end_time": "22:00",
       "day_tag": "Lunes"
+    },
+    {
+      "id": "mar_01",
+      "title": "El Viaje",
+      "hosts": "Vero Detzel y Gise Ortiz",
+      "days": [
+        2
+      ],
+      "start_time": "20:00",
+      "end_time": "22:00",
+      "day_tag": "Martes"
     },
     {
       "id": "jue_01",

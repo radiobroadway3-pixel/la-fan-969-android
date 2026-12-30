@@ -595,7 +595,8 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable {
-                        val waUrl = "https://wa.me/${config.contact.whatsappNumber}?text=${Uri.encode(banner.whatsappMessage)}"
+                        val commercialWa = banner.whatsappNumber.ifBlank { config.contact.whatsappNumber }
+                        val waUrl = "https://wa.me/${commercialWa}?text=${Uri.encode(banner.whatsappMessage)}"
                         openUrl(context, waUrl)
                     },
                 cornerRadius = 18
